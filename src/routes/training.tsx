@@ -39,12 +39,14 @@ function Training() {
   const canTake = (c: Course) => c.is_free || c.author_id === uid || !!unlocked?.has(c.id);
 
   const doRedeem = async () => {
-    const { data: v, error } = await supabase.from("training_vouchers").select("*").eq("code", code.trim()).eq("is_redeemed", false).maybeSingle();
-    if (error || !v) { toast.error("That voucher code is invalid or already used"); return; }
-    if (v.expires_at && new Date(v.expires_at) < new Date()) { toast.error("That voucher has expired"); return; }
-    const { error: e2 } = await supabase.from("training_vouchers").update({ is_redeemed: true, redeemed_by: uid! }).eq("id", v.id).eq("is_redeemed", false);
-    if (e2) { toast.error(e2.message); return; }
-    toast.success("Voucher redeemed — course unlocked"); setCode(""); setRedeem(false); qc.invalidateQueries({ queryKey: ["unlocked"] });
+    const c = code.trim();
+    if (!c || c.length > 100) { toast.error("Enter a valid voucher code"); return; }
+    const { data, error } = await supabase.rpc("redeem_training_voucher", { p_code: c });
+    if (error) { toast.error("That voucher couldn't be redeemed. Check the code and try again."); return; }
+    const r = (data ?? {}) as { success?: boolean; already_owned?: boolean; course_title?: string | null; message?: string | null };
+    if (!r.success) { toast.error(r.message || "That voucher code is invalid or already used"); return; }
+    toast.success(r.already_owned ? `You already have access to ${r.course_title ?? "this course"}` : `Unlocked: ${r.course_title ?? "course"}`);
+    setCode(""); setRedeem(false); qc.invalidateQueries({ queryKey: ["unlocked"] });
   };
 
   return (
@@ -98,7 +100,14 @@ function Player({ course, onClose }: { course: Course; onClose: () => void }) {
     setResult({ score, passed });
     if (passed) {
       const { error } = await supabase.from("course_completions").insert({ user_id: session!.user.id, course_id: course.id, score_percent: score, passed: true });
-      if (error) toast.error(error.message); else { toast.success("Completion recorded"); qc.invalidateQueries({ queryKey: ["completions"] }); }
+      if (error) { toast.error(error.message); return; }
+      toast.success("Completion recorded");
+      const { data: claim, error: cErr } = await supabase.rpc("claim_course_passport", { p_course_id: course.id });
+      const c = (claim ?? {}) as { success?: boolean; message?: string | null };
+      if (cErr) toast.error("Your completion was saved, but the OHS passport couldn't be issued yet.");
+      else if (c.success === false) toast.info(c.message || "No passport was issued for this course.");
+      else toast.success(c.message || "OHS passport issued — see your profile");
+      qc.invalidateQueries({ queryKey: ["completions"] }); qc.invalidateQueries({ queryKey: ["passports"] }); qc.invalidateQueries({ queryKey: ["ohs"] });
     }
   };
   return (
