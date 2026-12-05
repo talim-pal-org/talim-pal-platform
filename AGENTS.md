@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Data access uses the browser Supabase client directly; the user manages RLS and grants in their own Supabase, so never add migrations or change policies. Why: user-owned authoritative rules.
+- Use only existing tables, columns and the verify_site_gate_qr RPC. Why: zero schema drift requirement.
+- Tier/compliance logic lives in src/lib/access.ts with tests in src/test/access.test.ts. Why: one source for gating rules.
+- Course modules_json shape is defined in src/lib/modules.ts (video/quiz cards). Why: Studio and player must agree.
