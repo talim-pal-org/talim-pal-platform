@@ -577,6 +577,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      current_user_role: { Args: Record<PropertyKey, never>; Returns: string }
+      current_user_tier: { Args: Record<PropertyKey, never>; Returns: string }
       verify_site_gate_qr: {
         Args: { p_qr_code_hash: string; p_site_name?: string }
         Returns: Json
