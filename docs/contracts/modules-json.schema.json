@@ -1,0 +1,119 @@
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TalimPalCourseModules",
+  "type": "object",
+  "required": ["version", "passingScore", "cards"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "type": "string", "minLength": 1 },
+    "passingScore": { "type": "integer", "minimum": 1, "maximum": 100, "default": 80 },
+    "cards": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["id", "type", "title", "mediaUrl", "minWatchPercent"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "type": { "const": "video" },
+              "title": { "type": "string", "minLength": 1 },
+              "mediaUrl": { "type": "string", "minLength": 1 },
+              "minWatchPercent": { "type": "number", "minimum": 0, "maximum": 100 }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["id", "type", "question", "options", "correctIndex"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "type": { "const": "quiz" },
+              "question": { "type": "string", "minLength": 1 },
+              "options": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1 },
+                "minItems": 2,
+                "maxItems": 6
+              },
+              "correctIndex": { "type": "integer", "minimum": 0 }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
+```[cite: 5]
+
+#### `docs/contracts/domain-types.ts`
+```ts
+export type UserRole = 'operator' | 'institute' | 'rental_provider' | 'contractor' | 'admin';
+export type DocumentType = 'dotm_license' | 'ctevt_certificate' | 'bluebook' | 'osh_pass';
+export type VerificationStatus = 'pending' | 'under_review' | 'verified' | 'rejected';
+export type GateDecisionStatus = 'VERIFIED' | 'ACCESS_DENIED';
+export type GateDenialReason = 'NOT_FOUND' | 'INACTIVE' | 'EXPIRED' | 'UNVERIFIED_PREREQUISITE';
+
+export interface OshPassportRecord {
+  id: string;
+  operator_id: string;
+  course_id: string | null;
+  qr_code_hash: string;
+  is_active: boolean;
+  valid_until: string;
+}
+
+export interface GateInspectionResult {
+  status: GateDecisionStatus;
+  reason?: GateDenialReason;
+  passport?: OshPassportRecord;
+  bannerText: string;
+}
+
+export function evaluatePassportGate(
+  passport: OshPassportRecord | null | undefined,
+  todayIsoDate: string = new Date().toISOString().slice(0, 10),
+  hasVerifiedPrerequisite: boolean = true
+): GateInspectionResult {
+  if (!passport || !passport.qr_code_hash) {
+    return {
+      status: 'ACCESS_DENIED',
+      reason: 'NOT_FOUND',
+      bannerText: 'ACCESS DENIED: Unverified Safety Credentials',
+    };
+  }
+  if (!passport.is_active) {
+    return {
+      status: 'ACCESS_DENIED',
+      reason: 'INACTIVE',
+      passport,
+      bannerText: 'ACCESS DENIED: Safety Pass Inactive',
+    };
+  }
+  if (passport.valid_until < todayIsoDate) {
+    return {
+      status: 'ACCESS_DENIED',
+      reason: 'EXPIRED',
+      passport,
+      bannerText: 'ACCESS DENIED: Safety Pass Expired',
+    };
+  }
+  if (!hasVerifiedPrerequisite) {
+    return {
+      status: 'ACCESS_DENIED',
+      reason: 'UNVERIFIED_PREREQUISITE',
+      passport,
+      bannerText: 'ACCESS DENIED: Pending License or Credential Verification',
+    };
+  }
+  return {
+    status: 'VERIFIED',
+    passport,
+    bannerText: 'VERIFIED: Compliant OHS Safety Pass',
+  };
+}
+```[cite: 5]
