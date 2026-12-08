@@ -1,0 +1,6 @@
+# On Netlify, Nitro (bundled via @lovable.dev/vite-tanstack-config) auto-detects
+# the platform and uses its Netlify preset: static client assets are written to
+# `dist/` and the SSR server function to `.netlify/functions-internal/server`.
+[build]
+  command = "bun run build"
+  publish = "dist"
